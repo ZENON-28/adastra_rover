@@ -1,0 +1,1745 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PyroSentinel — AI-Powered Forest Fire Detection System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #05080f;
+    --bg2: #0a0e1a;
+    --bg3: #0f1629;
+    --blue: #00c8ff;
+    --orange: #ff6b00;
+    --green: #00ff88;
+    --purple: #7c3aed;
+    --gold: #ffd700;
+    --red: #ff3b3b;
+    --white: #f0f4ff;
+    --gray: #a0aec0;
+    --mid: #4a5568;
+    --card: #111827;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--white);
+    font-family: 'Inter', sans-serif;
+    overflow-x: hidden;
+  }
+
+  /* ─── NOISE OVERLAY ─── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none; z-index: 0; opacity: 0.5;
+  }
+
+  /* ─── SCANLINES ─── */
+  body::after {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,200,255,0.015) 2px, rgba(0,200,255,0.015) 4px);
+    pointer-events: none; z-index: 0;
+  }
+
+  /* ─── NAV ─── */
+  nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 3rem;
+    height: 64px;
+    background: rgba(5,8,15,0.85);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid rgba(0,200,255,0.15);
+  }
+  .nav-logo {
+    font-family: 'Orbitron', monospace;
+    font-weight: 900; font-size: 1.1rem;
+    color: var(--blue);
+    letter-spacing: 0.15em;
+    text-decoration: none;
+  }
+  .nav-logo span { color: var(--orange); }
+  .nav-links {
+    display: flex; gap: 2rem; list-style: none;
+  }
+  .nav-links a {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem; letter-spacing: 0.1em;
+    color: var(--gray); text-decoration: none;
+    text-transform: uppercase;
+    transition: color 0.2s;
+  }
+  .nav-links a:hover { color: var(--blue); }
+
+  /* ─── HERO ─── */
+  #hero {
+    min-height: 100vh;
+    display: flex; flex-direction: column;
+    align-items: flex-start; justify-content: center;
+    padding: 8rem 5rem 4rem;
+    position: relative; overflow: hidden;
+  }
+  .hero-grid {
+    position: absolute; inset: 0;
+    background-image:
+      linear-gradient(rgba(0,200,255,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,200,255,0.04) 1px, transparent 1px);
+    background-size: 60px 60px;
+    mask-image: radial-gradient(ellipse 80% 80% at 50% 50%, black, transparent);
+  }
+  .hero-glow {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(80px);
+    pointer-events: none;
+  }
+  .glow-blue { width: 600px; height: 600px; background: rgba(0,200,255,0.08); top: -200px; right: -100px; }
+  .glow-orange { width: 400px; height: 400px; background: rgba(255,107,0,0.1); bottom: -100px; left: 100px; }
+  .hero-tag {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem; letter-spacing: 0.25em;
+    color: var(--blue); text-transform: uppercase;
+    border: 1px solid rgba(0,200,255,0.3);
+    padding: 0.35rem 1rem;
+    margin-bottom: 2rem;
+    display: inline-block;
+    animation: fadeUp 0.8s ease both;
+  }
+  h1 {
+    font-family: 'Orbitron', monospace;
+    font-weight: 900;
+    font-size: clamp(2.8rem, 6vw, 5.5rem);
+    line-height: 1.05;
+    max-width: 900px;
+    animation: fadeUp 0.8s ease 0.1s both;
+  }
+  h1 em { font-style: normal; color: var(--orange); }
+  .hero-sub {
+    font-size: 1.05rem; color: var(--gray);
+    max-width: 620px; margin-top: 1.5rem; line-height: 1.7;
+    animation: fadeUp 0.8s ease 0.2s both;
+  }
+  .hero-tags {
+    display: flex; flex-wrap: wrap; gap: 0.6rem;
+    margin-top: 2.5rem;
+    animation: fadeUp 0.8s ease 0.3s both;
+  }
+  .pill {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem; padding: 0.3rem 0.9rem;
+    border-radius: 2px;
+    border: 1px solid;
+    text-transform: uppercase; letter-spacing: 0.08em;
+  }
+  .pill-blue { color: var(--blue); border-color: rgba(0,200,255,0.4); background: rgba(0,200,255,0.05); }
+  .pill-orange { color: var(--orange); border-color: rgba(255,107,0,0.4); background: rgba(255,107,0,0.05); }
+  .pill-green { color: var(--green); border-color: rgba(0,255,136,0.4); background: rgba(0,255,136,0.05); }
+  .pill-purple { color: var(--purple); border-color: rgba(124,58,237,0.4); background: rgba(124,58,237,0.05); }
+  .pill-gold { color: var(--gold); border-color: rgba(255,215,0,0.4); background: rgba(255,215,0,0.05); }
+  .pill-red { color: var(--red); border-color: rgba(255,59,59,0.4); background: rgba(255,59,59,0.05); }
+
+  .hero-stats {
+    display: flex; gap: 4rem; margin-top: 4rem;
+    animation: fadeUp 0.8s ease 0.4s both;
+  }
+  .stat-val {
+    font-family: 'Orbitron', monospace;
+    font-size: 2.2rem; font-weight: 900;
+    color: var(--blue);
+  }
+  .stat-val.orange { color: var(--orange); }
+  .stat-val.green { color: var(--green); }
+  .stat-label {
+    font-size: 0.75rem; color: var(--gray);
+    font-family: 'Space Mono', monospace;
+    text-transform: uppercase; letter-spacing: 0.08em;
+    margin-top: 0.25rem;
+  }
+
+  .scroll-hint {
+    position: absolute; bottom: 2.5rem; left: 50%; transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items: center; gap: 0.5rem;
+    font-family: 'Space Mono', monospace; font-size: 0.65rem;
+    color: var(--mid); text-transform: uppercase; letter-spacing: 0.15em;
+    animation: pulse 2s ease infinite;
+  }
+  .scroll-hint::after {
+    content: ''; width: 1px; height: 40px;
+    background: linear-gradient(to bottom, var(--mid), transparent);
+    display: block;
+  }
+
+  /* ─── SECTIONS ─── */
+  section { padding: 6rem 5rem; position: relative; }
+  .section-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem; letter-spacing: 0.25em;
+    color: var(--blue); text-transform: uppercase;
+    margin-bottom: 0.75rem;
+    display: flex; align-items: center; gap: 0.75rem;
+  }
+  .section-label::before {
+    content: ''; display: inline-block;
+    width: 2rem; height: 1px; background: var(--blue);
+  }
+  h2 {
+    font-family: 'Orbitron', monospace;
+    font-size: clamp(1.8rem, 3vw, 2.8rem);
+    font-weight: 900; margin-bottom: 1rem;
+  }
+  h2 em { font-style: normal; color: var(--orange); }
+  .section-desc {
+    font-size: 1rem; color: var(--gray);
+    max-width: 560px; line-height: 1.7; margin-bottom: 3rem;
+  }
+
+  /* ─── CARDS ─── */
+  .card {
+    background: var(--card);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 4px;
+    padding: 1.5rem;
+    transition: border-color 0.3s, transform 0.3s;
+    position: relative; overflow: hidden;
+  }
+  .card::before {
+    content: ''; position: absolute;
+    top: 0; left: 0; right: 0; height: 2px;
+    background: var(--accent, var(--blue));
+    transform: scaleX(0); transform-origin: left;
+    transition: transform 0.3s;
+  }
+  .card:hover { border-color: rgba(0,200,255,0.2); transform: translateY(-3px); }
+  .card:hover::before { transform: scaleX(1); }
+  .card-icon {
+    font-size: 2rem; margin-bottom: 1rem;
+    display: block;
+  }
+  .card-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.85rem; font-weight: 700;
+    letter-spacing: 0.08em; margin-bottom: 0.6rem;
+  }
+  .card-desc { font-size: 0.875rem; color: var(--gray); line-height: 1.6; }
+  .card-spec {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem; color: var(--blue);
+    margin-top: 0.75rem;
+    padding: 0.3rem 0.6rem;
+    background: rgba(0,200,255,0.05);
+    border: 1px solid rgba(0,200,255,0.2);
+    display: inline-block;
+  }
+
+  /* ─── GRIDS ─── */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; }
+
+  /* ─── PROBLEM ─── */
+  #problem { background: var(--bg2); }
+  .problem-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4rem; align-items: start;
+  }
+  .big-stat {
+    font-family: 'Orbitron', monospace;
+    font-size: 3.5rem; font-weight: 900; line-height: 1;
+  }
+  .stat-row {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 2rem; margin-bottom: 2rem;
+  }
+  .stat-item { padding-bottom: 1.5rem; border-bottom: 1px solid var(--mid); }
+  .problem-list { list-style: none; display: flex; flex-direction: column; gap: 0.85rem; }
+  .problem-list li {
+    display: flex; align-items: flex-start; gap: 0.75rem;
+    font-size: 0.9rem; color: var(--gray); line-height: 1.5;
+  }
+  .problem-list li::before {
+    content: '✗'; color: var(--red);
+    font-family: 'Space Mono', monospace;
+    flex-shrink: 0; margin-top: 0.05rem;
+  }
+  .solution-box {
+    background: rgba(0,255,136,0.04);
+    border: 1px solid rgba(0,255,136,0.25);
+    border-radius: 4px; padding: 1.5rem;
+    margin-top: 2rem;
+  }
+  .solution-box h3 {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.75rem; color: var(--green);
+    letter-spacing: 0.2em; text-transform: uppercase;
+    margin-bottom: 0.75rem;
+  }
+  .solution-box p { font-size: 0.9rem; color: var(--white); line-height: 1.6; }
+
+  /* ─── ARCHITECTURE ─── */
+  #architecture { background: var(--bg); }
+  .arch-diagram {
+    position: relative;
+    width: 100%; max-width: 900px;
+    margin: 0 auto;
+    aspect-ratio: 16/9;
+  }
+  .arch-center {
+    position: absolute; left: 50%; top: 50%;
+    transform: translate(-50%, -50%);
+    width: 180px; height: 90px;
+    background: rgba(0,200,255,0.08);
+    border: 2px solid var(--blue);
+    border-radius: 4px;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    box-shadow: 0 0 40px rgba(0,200,255,0.2);
+    z-index: 2;
+  }
+  .arch-center-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.65rem; color: var(--blue);
+    letter-spacing: 0.15em; text-align: center;
+  }
+  .arch-center-sub {
+    font-family: 'Orbitron', monospace;
+    font-size: 1rem; font-weight: 900;
+    color: var(--white); text-align: center;
+  }
+  .arch-node {
+    position: absolute;
+    width: 140px; height: 70px;
+    background: var(--card);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-left: 3px solid var(--nc);
+    border-radius: 2px;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem; text-align: center;
+    color: var(--gray);
+    transition: all 0.3s;
+  }
+  .arch-node strong {
+    color: var(--nc); font-size: 0.7rem;
+    font-family: 'Orbitron', monospace;
+  }
+  .arch-node:hover { background: rgba(255,255,255,0.05); transform: scale(1.05); }
+  .arch-line {
+    position: absolute;
+    background: linear-gradient(90deg, transparent, var(--lc), transparent);
+    height: 1px;
+    transform-origin: left center;
+  }
+  .arch-line.vertical { width: 1px; height: auto; background: linear-gradient(180deg, transparent, var(--lc), transparent); }
+
+  /* SVG arch diagram */
+  .arch-svg { width: 100%; height: auto; }
+  .arch-svg text { font-family: 'Orbitron', monospace; }
+
+  /* ─── SOFTWARE STACK ─── */
+  #stack { background: var(--bg2); }
+  .layer-stack { display: flex; flex-direction: column; gap: 0; max-width: 900px; }
+  .layer {
+    display: grid; grid-template-columns: 220px 1fr;
+    border: 1px solid rgba(255,255,255,0.06);
+    border-bottom: none; overflow: hidden;
+    transition: background 0.2s;
+  }
+  .layer:last-child { border-bottom: 1px solid rgba(255,255,255,0.06); }
+  .layer:hover { background: rgba(255,255,255,0.02); }
+  .layer-name {
+    padding: 1.25rem 1.5rem;
+    display: flex; align-items: center;
+    font-family: 'Orbitron', monospace;
+    font-size: 0.7rem; font-weight: 700;
+    letter-spacing: 0.15em; text-transform: uppercase;
+    border-right: 1px solid rgba(255,255,255,0.06);
+    background: rgba(255,255,255,0.02);
+  }
+  .layer-items {
+    padding: 1.25rem 1.5rem;
+    display: flex; align-items: center;
+    font-size: 0.875rem; color: var(--gray);
+    flex-wrap: wrap; gap: 0.5rem;
+  }
+  .layer-item {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.72rem; padding: 0.25rem 0.6rem;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+
+  /* ─── SENSORS ─── */
+  #sensors { background: var(--bg); }
+  .sensor-group {
+    background: var(--card);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 4px; overflow: hidden;
+  }
+  .sensor-group-header {
+    padding: 1rem 1.5rem;
+    display: flex; align-items: center; gap: 0.75rem;
+    font-family: 'Orbitron', monospace;
+    font-size: 0.8rem; font-weight: 700;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+  .sensor-item {
+    padding: 0.75rem 1.5rem;
+    display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    font-size: 0.85rem;
+  }
+  .sensor-item:last-child { border-bottom: none; }
+  .sensor-name { color: var(--white); }
+  .sensor-role { font-family: 'Space Mono', monospace; font-size: 0.65rem; color: var(--gray); }
+  .fusion-bar {
+    margin-top: 2rem;
+    background: rgba(0,255,136,0.04);
+    border: 1px solid rgba(0,255,136,0.3);
+    border-radius: 4px; padding: 1.5rem 2rem;
+    display: flex; align-items: center; gap: 2rem;
+  }
+  .fusion-icon { font-size: 2.5rem; }
+  .fusion-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.9rem; color: var(--green);
+    font-weight: 700; margin-bottom: 0.25rem;
+  }
+  .fusion-desc { font-size: 0.85rem; color: var(--gray); }
+
+  /* ─── AI PIPELINE ─── */
+  #ai { background: var(--bg2); }
+  .pipeline {
+    display: flex; align-items: stretch; gap: 0;
+    margin-bottom: 2.5rem;
+    overflow-x: auto; padding-bottom: 1rem;
+  }
+  .pipe-step {
+    flex: 1; min-width: 150px;
+    background: var(--card);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-right: none;
+    padding: 1.5rem 1rem;
+    text-align: center;
+    position: relative;
+    transition: background 0.2s;
+  }
+  .pipe-step:last-child { border-right: 1px solid rgba(255,255,255,0.06); }
+  .pipe-step:hover { background: rgba(255,255,255,0.03); }
+  .pipe-step::after {
+    content: '▶';
+    position: absolute; right: -12px; top: 50%;
+    transform: translateY(-50%);
+    color: var(--mid); font-size: 0.7rem;
+    z-index: 1;
+  }
+  .pipe-step:last-child::after { display: none; }
+  .pipe-num {
+    font-family: 'Orbitron', monospace;
+    font-size: 2rem; font-weight: 900;
+    color: var(--step-color, var(--blue));
+    line-height: 1;
+  }
+  .pipe-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.65rem; font-weight: 700;
+    letter-spacing: 0.1em; margin: 0.5rem 0;
+    color: var(--white);
+  }
+  .pipe-desc { font-size: 0.75rem; color: var(--gray); line-height: 1.5; }
+  .rl-box {
+    background: rgba(255,215,0,0.04);
+    border: 1px solid rgba(255,215,0,0.3);
+    border-radius: 4px; padding: 1.5rem 2rem;
+    display: flex; align-items: flex-start; gap: 2rem;
+  }
+  .rl-icon { font-size: 2.5rem; flex-shrink: 0; }
+  .rl-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.85rem; color: var(--gold); font-weight: 700; margin-bottom: 0.5rem;
+  }
+  .rl-flow {
+    display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center;
+    font-family: 'Space Mono', monospace; font-size: 0.72rem;
+  }
+  .rl-step {
+    padding: 0.2rem 0.6rem;
+    background: rgba(255,215,0,0.08);
+    border: 1px solid rgba(255,215,0,0.25);
+    color: var(--gold);
+  }
+  .rl-arrow { color: var(--mid); font-size: 0.8rem; }
+
+  /* ─── YOLO ─── */
+  #vision { background: var(--bg); }
+  .yolo-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 3rem; align-items: start; }
+  .yolo-flow { display: flex; flex-direction: column; gap: 0; }
+  .yolo-step {
+    display: flex; align-items: stretch; gap: 0;
+    border-left: 2px solid rgba(255,255,255,0.08);
+    padding-left: 1.5rem; padding-bottom: 1.5rem;
+    position: relative;
+  }
+  .yolo-step::before {
+    content: '';
+    position: absolute; left: -5px; top: 0.25rem;
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--step-c, var(--blue));
+    box-shadow: 0 0 8px var(--step-c, var(--blue));
+  }
+  .yolo-step-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.75rem; font-weight: 700;
+    color: var(--step-c, var(--blue)); margin-bottom: 0.25rem;
+  }
+  .yolo-step-desc { font-size: 0.82rem; color: var(--gray); line-height: 1.5; }
+  .detection-classes { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1rem; }
+  .det-class {
+    background: var(--card);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 4px; padding: 1rem;
+    text-align: center;
+    border-top: 2px solid var(--dc);
+  }
+  .det-emoji { font-size: 1.8rem; margin-bottom: 0.5rem; }
+  .det-label {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.7rem; color: var(--dc);
+    font-weight: 700;
+  }
+  .det-map {
+    font-family: 'Space Mono', monospace;
+    font-size: 1.3rem; font-weight: 700;
+    color: var(--white); margin-top: 0.25rem;
+  }
+  .det-sublabel { font-size: 0.65rem; color: var(--gray); margin-top: 0.1rem; }
+
+  /* ─── ROVER & DRONE ─── */
+  #hardware { background: var(--bg2); }
+  .hw-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 3rem; }
+  .hw-panel {
+    background: var(--card); border-radius: 4px;
+    border: 1px solid rgba(255,255,255,0.06);
+    overflow: hidden;
+  }
+  .hw-header {
+    padding: 1.5rem;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+    display: flex; align-items: center; gap: 1rem;
+  }
+  .hw-icon { font-size: 2.5rem; }
+  .hw-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 1rem; font-weight: 900;
+  }
+  .hw-subtitle { font-size: 0.75rem; color: var(--gray); margin-top: 0.15rem; }
+  .hw-visual {
+    height: 180px;
+    display: flex; align-items: center; justify-content: center;
+    position: relative; overflow: hidden;
+  }
+  .rover-svg, .drone-svg { width: 200px; height: 140px; }
+  .hw-features { padding: 1.5rem; }
+  .hw-feature {
+    display: flex; align-items: flex-start; gap: 0.75rem;
+    padding: 0.6rem 0; border-bottom: 1px solid rgba(255,255,255,0.04);
+    font-size: 0.85rem;
+  }
+  .hw-feature:last-child { border-bottom: none; }
+  .hw-feature-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--hc); flex-shrink: 0; margin-top: 0.35rem;
+    box-shadow: 0 0 6px var(--hc);
+  }
+  .hw-feature-text { color: var(--gray); line-height: 1.5; }
+  .hw-spec {
+    padding: 1rem 1.5rem;
+    display: flex; gap: 1rem; flex-wrap: wrap;
+    background: rgba(255,255,255,0.02);
+    border-top: 1px solid rgba(255,255,255,0.06);
+  }
+  .spec-chip {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem; padding: 0.2rem 0.6rem;
+    border: 1px solid rgba(255,255,255,0.12);
+    color: var(--gray);
+  }
+
+  /* ─── COMMUNICATION ─── */
+  #comms { background: var(--bg); }
+  .comms-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 3rem; align-items: start; }
+  .comm-card {
+    background: var(--card);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 4px; padding: 1.5rem;
+    display: flex; align-items: flex-start; gap: 1rem;
+    transition: all 0.3s;
+    margin-bottom: 1rem;
+  }
+  .comm-card:hover { border-color: rgba(0,200,255,0.2); }
+  .comm-icon { font-size: 1.5rem; flex-shrink: 0; }
+  .comm-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.75rem; color: var(--cc); font-weight: 700; margin-bottom: 0.4rem;
+  }
+  .comm-desc { font-size: 0.82rem; color: var(--gray); line-height: 1.5; }
+  .data-flow-diagram {
+    background: rgba(0,200,255,0.03);
+    border: 1px solid rgba(0,200,255,0.15);
+    border-radius: 4px; padding: 2rem;
+  }
+  .flow-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.7rem; color: var(--blue);
+    letter-spacing: 0.15em; text-transform: uppercase;
+    margin-bottom: 1.5rem;
+  }
+  .flow-chain {
+    display: flex; flex-direction: column; gap: 0.75rem;
+  }
+  .flow-node {
+    display: flex; align-items: center; gap: 0.75rem;
+    font-family: 'Space Mono', monospace; font-size: 0.75rem;
+  }
+  .flow-box {
+    padding: 0.4rem 0.8rem;
+    border: 1px solid rgba(255,255,255,0.12);
+    background: var(--card);
+    white-space: nowrap;
+  }
+  .flow-arrow { color: var(--mid); }
+  .flow-tag {
+    font-size: 0.6rem; color: var(--blue);
+    border: 1px solid rgba(0,200,255,0.2);
+    padding: 0.15rem 0.4rem;
+    background: rgba(0,200,255,0.05);
+  }
+
+  /* ─── SIMULATION ─── */
+  #simulation { background: var(--bg2); }
+  .sim-terminal {
+    background: #000;
+    border: 1px solid rgba(0,255,136,0.3);
+    border-radius: 4px; overflow: hidden;
+    margin-bottom: 2rem;
+  }
+  .sim-titlebar {
+    background: #111;
+    padding: 0.6rem 1rem;
+    display: flex; align-items: center; gap: 0.5rem;
+    border-bottom: 1px solid rgba(0,255,136,0.2);
+  }
+  .dot-r { width: 10px; height: 10px; border-radius: 50%; background: var(--red); }
+  .dot-y { width: 10px; height: 10px; border-radius: 50%; background: var(--gold); }
+  .dot-g { width: 10px; height: 10px; border-radius: 50%; background: var(--green); }
+  .sim-window-title {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem; color: var(--gray);
+    margin-left: auto; margin-right: auto;
+  }
+  .sim-content {
+    padding: 1.5rem;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--green);
+    line-height: 1.8;
+    min-height: 220px;
+  }
+  .sim-line-dim { color: var(--mid); }
+  .sim-line-blue { color: var(--blue); }
+  .sim-line-orange { color: var(--orange); }
+  .sim-line-white { color: var(--white); }
+  .sim-features { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; }
+
+  /* ─── RESULTS ─── */
+  #results { background: var(--bg); }
+  .kpi-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    gap: 1rem; margin-bottom: 3rem;
+  }
+  .kpi {
+    background: var(--card);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 4px; padding: 1.5rem;
+    text-align: center;
+    border-top: 2px solid var(--kc);
+  }
+  .kpi-val {
+    font-family: 'Orbitron', monospace;
+    font-size: 2.2rem; font-weight: 900;
+    color: var(--kc);
+  }
+  .kpi-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem; color: var(--gray);
+    text-transform: uppercase; letter-spacing: 0.08em;
+    margin-top: 0.4rem;
+  }
+  .results-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }
+  .bar-chart { }
+  .bar-row {
+    display: flex; align-items: center; gap: 1rem;
+    margin-bottom: 1rem;
+  }
+  .bar-label { font-family: 'Space Mono', monospace; font-size: 0.7rem; color: var(--gray); min-width: 160px; }
+  .bar-track {
+    flex: 1; height: 28px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 2px; overflow: hidden;
+    position: relative;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 1px;
+    display: flex; align-items: center; justify-content: flex-end;
+    padding-right: 0.5rem;
+    font-family: 'Orbitron', monospace; font-size: 0.7rem; font-weight: 700;
+    color: var(--bg);
+    transition: width 1.5s cubic-bezier(0.4,0,0.2,1);
+    width: 0;
+  }
+  .bar-fill.animated { width: var(--bw); }
+  .fp-chart { }
+  .fp-row { margin-bottom: 1.25rem; }
+  .fp-meta {
+    display: flex; justify-content: space-between;
+    font-family: 'Space Mono', monospace; font-size: 0.7rem;
+    color: var(--gray); margin-bottom: 0.4rem;
+  }
+  .fp-track {
+    height: 20px; background: rgba(255,255,255,0.04);
+    border-radius: 2px; overflow: hidden;
+  }
+  .fp-fill {
+    height: 100%;
+    border-radius: 1px;
+    transition: width 1.5s ease;
+    width: 0;
+  }
+  .fp-fill.animated { width: var(--fw); }
+
+  /* ─── INNOVATION ─── */
+  #innovation { background: var(--bg2); }
+  .inn-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; }
+  .inn-card {
+    background: var(--card);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 4px; padding: 1.5rem;
+    border-top: 2px solid var(--ic);
+    transition: transform 0.3s;
+  }
+  .inn-card:hover { transform: translateY(-4px); }
+  .inn-emoji { font-size: 2rem; margin-bottom: 0.75rem; }
+  .inn-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.75rem; color: var(--ic); font-weight: 700;
+    margin-bottom: 0.5rem; letter-spacing: 0.05em;
+  }
+  .inn-desc { font-size: 0.82rem; color: var(--gray); line-height: 1.6; }
+
+  /* ─── CHALLENGES ─── */
+  #challenges { background: var(--bg); }
+  .ch-item {
+    display: grid; grid-template-columns: 1fr auto 1fr;
+    gap: 1.5rem; align-items: center;
+    padding: 1.25rem 0;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+  }
+  .ch-item:last-child { border-bottom: none; }
+  .ch-problem {
+    display: flex; align-items: flex-start; gap: 0.75rem;
+    font-size: 0.875rem; color: var(--red);
+  }
+  .ch-problem-text { color: var(--white); }
+  .ch-x { font-family: 'Space Mono', monospace; flex-shrink: 0; }
+  .ch-arrow { font-size: 1.2rem; color: var(--mid); text-align: center; }
+  .ch-solution {
+    display: flex; align-items: flex-start; gap: 0.75rem;
+    font-size: 0.875rem; color: var(--green);
+  }
+  .ch-solution-text { color: var(--gray); }
+  .ch-check { font-family: 'Space Mono', monospace; flex-shrink: 0; }
+
+  /* ─── FUTURE ─── */
+  #future { background: var(--bg2); }
+  .roadmap { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: rgba(255,255,255,0.06); }
+  .phase {
+    background: var(--bg2);
+    padding: 2rem 1.5rem;
+    border-top: 3px solid var(--pc);
+    transition: background 0.2s;
+  }
+  .phase:hover { background: rgba(255,255,255,0.02); }
+  .phase-tag {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem; color: var(--pc);
+    text-transform: uppercase; letter-spacing: 0.15em;
+    margin-bottom: 0.5rem;
+  }
+  .phase-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.85rem; font-weight: 700;
+    color: var(--white); margin-bottom: 1rem;
+  }
+  .phase-items { list-style: none; display: flex; flex-direction: column; gap: 0.5rem; }
+  .phase-items li {
+    font-size: 0.8rem; color: var(--gray);
+    display: flex; align-items: flex-start; gap: 0.5rem;
+  }
+  .phase-items li::before {
+    content: '→'; color: var(--pc);
+    font-family: 'Space Mono', monospace;
+    flex-shrink: 0;
+  }
+
+  /* ─── FOOTER ─── */
+  footer {
+    background: var(--bg);
+    border-top: 1px solid rgba(0,200,255,0.1);
+    padding: 4rem 5rem;
+    text-align: center;
+  }
+  .footer-logo {
+    font-family: 'Orbitron', monospace;
+    font-size: 1.8rem; font-weight: 900;
+    color: var(--white); margin-bottom: 0.5rem;
+  }
+  .footer-logo span { color: var(--orange); }
+  .footer-sub {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem; color: var(--gray);
+    letter-spacing: 0.1em; margin-bottom: 2rem;
+  }
+  .footer-tags { display: flex; justify-content: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 2rem; }
+  .footer-copy {
+    font-size: 0.8rem; color: var(--mid);
+    font-family: 'Space Mono', monospace;
+  }
+  .footer-line { width: 4rem; height: 1px; background: rgba(0,200,255,0.3); margin: 2rem auto; }
+
+  /* ─── ANIMATIONS ─── */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(24px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+  @keyframes glow {
+    0%,100%{ box-shadow: 0 0 20px rgba(0,200,255,0.2); }
+    50%{ box-shadow: 0 0 40px rgba(0,200,255,0.4); }
+  }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+  .reveal {
+    opacity: 0; transform: translateY(30px);
+    transition: opacity 0.7s ease, transform 0.7s ease;
+  }
+  .reveal.visible { opacity: 1; transform: translateY(0); }
+
+  .cursor { display: inline-block; animation: blink 1s step-end infinite; }
+
+  /* ─── RESPONSIVE ─── */
+  @media (max-width: 900px) {
+    section { padding: 4rem 1.5rem; }
+    nav { padding: 0 1.5rem; }
+    .nav-links { display: none; }
+    #hero { padding: 6rem 1.5rem 3rem; }
+    .grid-2, .grid-3, .grid-4, .problem-grid, .yolo-layout, .comms-layout, .hw-layout, .results-grid, .inn-grid { grid-template-columns: 1fr; }
+    .kpi-grid { grid-template-columns: 1fr 1fr; }
+    .roadmap { grid-template-columns: 1fr 1fr; }
+    .hero-stats { gap: 2rem; flex-wrap: wrap; }
+    .stat-row { grid-template-columns: 1fr 1fr; }
+    .layer { grid-template-columns: 1fr; }
+    .layer-name { border-right: none; border-bottom: 1px solid rgba(255,255,255,0.06); }
+    .pipeline { flex-direction: column; }
+    .pipe-step { border-right: 1px solid rgba(255,255,255,0.06); border-bottom: none; }
+    .pipe-step::after { display: none; }
+    .ch-item { grid-template-columns: 1fr; }
+    .ch-arrow { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <a class="nav-logo" href="#hero">PYRO<span>SENTINEL</span></a>
+  <ul class="nav-links">
+    <li><a href="#problem">Problem</a></li>
+    <li><a href="#architecture">Architecture</a></li>
+    <li><a href="#ai">AI/ML</a></li>
+    <li><a href="#hardware">Hardware</a></li>
+    <li><a href="#results">Results</a></li>
+    <li><a href="#future">Future</a></li>
+  </ul>
+</nav>
+
+<!-- HERO -->
+<section id="hero">
+  <div class="hero-grid"></div>
+  <div class="hero-glow glow-blue"></div>
+  <div class="hero-glow glow-orange"></div>
+
+  <div class="hero-tag">Autonomous Wildfire Intelligence System</div>
+
+  <h1>AI-Powered Forest <em>Fire Detection</em> &amp; Monitoring</h1>
+
+  <p class="hero-sub">
+    A fully autonomous multi-agent system integrating ROS, ESP32, Raspberry Pi, YOLO vision, ML prediction, and a hybrid rover–drone architecture for real-time wildfire detection and environmental monitoring.
+  </p>
+
+  <div class="hero-tags">
+    <span class="pill pill-blue">ROS Noetic</span>
+    <span class="pill pill-orange">YOLO v8</span>
+    <span class="pill pill-green">ESP32</span>
+    <span class="pill pill-gold">LoRa</span>
+    <span class="pill pill-purple">Random Forest</span>
+    <span class="pill pill-red">Sensor Fusion</span>
+    <span class="pill pill-blue">Raspberry Pi</span>
+    <span class="pill pill-orange">Gazebo Sim</span>
+  </div>
+
+  <div class="hero-stats">
+    <div>
+      <div class="stat-val">94.7%</div>
+      <div class="stat-label">ML Accuracy</div>
+    </div>
+    <div>
+      <div class="stat-val orange">&lt;3 min</div>
+      <div class="stat-label">Detection Time</div>
+    </div>
+    <div>
+      <div class="stat-val green">96.2%</div>
+      <div class="stat-label">YOLO mAP</div>
+    </div>
+    <div>
+      <div class="stat-val" style="color:var(--gold)">1 km</div>
+      <div class="stat-label">Aerial Range</div>
+    </div>
+  </div>
+
+  <div class="scroll-hint">scroll</div>
+</section>
+
+<!-- PROBLEM -->
+<section id="problem">
+  <div class="section-label">Problem Statement</div>
+  <h2>The <em>Crisis</em> We Face</h2>
+  <div class="problem-grid reveal">
+    <div>
+      <div class="stat-row">
+        <div class="stat-item">
+          <div class="big-stat" style="color:var(--red)">4.3M</div>
+          <div class="stat-label">Hectares burned per year globally</div>
+        </div>
+        <div class="stat-item">
+          <div class="big-stat" style="color:var(--orange)">34%</div>
+          <div class="stat-label">Increase in wildfire frequency since 2000</div>
+        </div>
+        <div class="stat-item">
+          <div class="big-stat" style="color:var(--gold)">2–4hr</div>
+          <div class="stat-label">Average detection delay in remote areas</div>
+        </div>
+        <div class="stat-item">
+          <div class="big-stat" style="color:var(--blue)">$20B</div>
+          <div class="stat-label">Annual economic damage from wildfires</div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <ul class="problem-list">
+        <li>Manual detection systems are too slow — fires spread in hours, not days</li>
+        <li>Satellite imagery has 1–3 day latency, making real-time response impossible</li>
+        <li>Ground sensors lack the terrain coverage needed in dense forest environments</li>
+        <li>No autonomous coordination between ground and aerial surveillance units</li>
+        <li>High false-positive rates in traditional smoke detection reduce operational trust</li>
+        <li>Inaccessible terrain prevents human responders from reaching fire zones quickly</li>
+      </ul>
+      <div class="solution-box">
+        <h3>⚡ Our Solution</h3>
+        <p>An AI-driven autonomous multi-agent system that combines a ground rover, aerial drone, real-time YOLO vision, and ML-based sensor fusion to detect wildfire risk within minutes — without human intervention.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ARCHITECTURE -->
+<section id="architecture">
+  <div class="section-label">System Architecture</div>
+  <h2>Core System <em>Architecture</em></h2>
+  <p class="section-desc">Raspberry Pi acts as the central ROS Hub, orchestrating all nodes through a modular publish/subscribe architecture running on Linux.</p>
+
+  <div class="reveal">
+    <svg class="arch-svg" viewBox="0 0 900 460" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <filter id="glow-b"><feGaussianBlur stdDeviation="4" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        <filter id="glow-o"><feGaussianBlur stdDeviation="4" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        <marker id="arr-b" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#00c8ff" opacity="0.7"/></marker>
+        <marker id="arr-g" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#00ff88" opacity="0.7"/></marker>
+        <marker id="arr-o" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#ff6b00" opacity="0.7"/></marker>
+        <marker id="arr-p" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#7c3aed" opacity="0.7"/></marker>
+        <marker id="arr-gold" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#ffd700" opacity="0.7"/></marker>
+        <marker id="arr-r" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#ff3b3b" opacity="0.7"/></marker>
+      </defs>
+
+      <!-- Grid background -->
+      <rect width="900" height="460" fill="#0a0e1a" rx="4"/>
+      <g opacity="0.07">
+        <line x1="0" y1="46" x2="900" y2="46" stroke="#00c8ff" stroke-width="0.5"/>
+        <line x1="0" y1="92" x2="900" y2="92" stroke="#00c8ff" stroke-width="0.5"/>
+        <line x1="0" y1="138" x2="900" y2="138" stroke="#00c8ff" stroke-width="0.5"/>
+        <line x1="0" y1="184" x2="900" y2="184" stroke="#00c8ff" stroke-width="0.5"/>
+        <line x1="0" y1="230" x2="900" y2="230" stroke="#00c8ff" stroke-width="0.5"/>
+        <line x1="0" y1="276" x2="900" y2="276" stroke="#00c8ff" stroke-width="0.5"/>
+        <line x1="0" y1="322" x2="900" y2="322" stroke="#00c8ff" stroke-width="0.5"/>
+        <line x1="0" y1="368" x2="900" y2="368" stroke="#00c8ff" stroke-width="0.5"/>
+        <line x1="0" y1="414" x2="900" y2="414" stroke="#00c8ff" stroke-width="0.5"/>
+        <line x1="90" y1="0" x2="90" y2="460" stroke="#00c8ff" stroke-width="0.5"/>
+        <line x1="180" y1="0" x2="180" y2="460" stroke="#00c8ff" stroke-width="0.5"/>
+        <line x1="270" y1="0" x2="270" y2="460" stroke="#00c8ff" stroke-width="0.5"/>
+        <line x1="360" y1="0" x2="360" y2="460" stroke="#00c8ff" stroke-width="0.5"/>
+        <line x1="450" y1="0" x2="450" y2="460" stroke="#00c8ff" stroke-width="0.5"/>
+        <line x1="540" y1="0" x2="540" y2="460" stroke="#00c8ff" stroke-width="0.5"/>
+        <line x1="630" y1="0" x2="630" y2="460" stroke="#00c8ff" stroke-width="0.5"/>
+        <line x1="720" y1="0" x2="720" y2="460" stroke="#00c8ff" stroke-width="0.5"/>
+        <line x1="810" y1="0" x2="810" y2="460" stroke="#00c8ff" stroke-width="0.5"/>
+      </g>
+
+      <!-- Center RPi Hub -->
+      <rect x="340" y="175" width="220" height="110" fill="rgba(0,200,255,0.06)" stroke="#00c8ff" stroke-width="2" rx="2" filter="url(#glow-b)"/>
+      <text x="450" y="207" text-anchor="middle" font-size="9" fill="#00c8ff" letter-spacing="3" font-family="Orbitron, monospace">🍓 RASPBERRY PI</text>
+      <text x="450" y="232" text-anchor="middle" font-size="20" fill="white" font-weight="900" font-family="Orbitron, monospace">ROS HUB</text>
+      <text x="450" y="255" text-anchor="middle" font-size="11" fill="#a0aec0" font-family="Space Mono, monospace">Central Brain · Linux/ROS</text>
+
+      <!-- Connection lines -->
+      <line x1="340" y1="230" x2="200" y2="160" stroke="#00ff88" stroke-width="1.5" stroke-dasharray="6,4" opacity="0.7" marker-end="url(#arr-g)"/>
+      <line x1="340" y1="250" x2="200" y2="320" stroke="#ff6b00" stroke-width="1.5" stroke-dasharray="6,4" opacity="0.7" marker-end="url(#arr-o)"/>
+      <line x1="450" y1="175" x2="450" y2="100" stroke="#7c3aed" stroke-width="1.5" stroke-dasharray="6,4" opacity="0.7" marker-end="url(#arr-p)"/>
+      <line x1="450" y1="285" x2="450" y2="360" stroke="#ff3b3b" stroke-width="1.5" stroke-dasharray="6,4" opacity="0.7" marker-end="url(#arr-r)"/>
+      <line x1="560" y1="230" x2="700" y2="160" stroke="#ff6b00" stroke-width="1.5" stroke-dasharray="6,4" opacity="0.7" marker-end="url(#arr-o)"/>
+      <line x1="560" y1="250" x2="700" y2="320" stroke="#ffd700" stroke-width="1.5" stroke-dasharray="6,4" opacity="0.7" marker-end="url(#arr-gold)"/>
+
+      <!-- Satellite nodes -->
+      <!-- ESP32 Sensor -->
+      <rect x="50" y="115" width="150" height="70" fill="#111827" stroke="#00ff88" stroke-width="1.5" rx="2"/>
+      <rect x="50" y="115" width="4" height="70" fill="#00ff88" rx="1"/>
+      <text x="135" y="143" text-anchor="middle" font-size="11" fill="#00ff88" font-weight="700" font-family="Orbitron, monospace">ESP32</text>
+      <text x="135" y="161" text-anchor="middle" font-size="10" fill="#a0aec0" font-family="Space Mono, monospace">Sensor Node</text>
+      <text x="135" y="177" text-anchor="middle" font-size="8.5" fill="#4a5568" font-family="Space Mono, monospace">/env_data</text>
+
+      <!-- ESP32 Rover -->
+      <rect x="50" y="285" width="150" height="70" fill="#111827" stroke="#ff6b00" stroke-width="1.5" rx="2"/>
+      <rect x="50" y="285" width="4" height="70" fill="#ff6b00" rx="1"/>
+      <text x="135" y="313" text-anchor="middle" font-size="11" fill="#ff6b00" font-weight="700" font-family="Orbitron, monospace">ESP32</text>
+      <text x="135" y="331" text-anchor="middle" font-size="10" fill="#a0aec0" font-family="Space Mono, monospace">Rover Node</text>
+      <text x="135" y="347" text-anchor="middle" font-size="8.5" fill="#4a5568" font-family="Space Mono, monospace">/cmd_vel</text>
+
+      <!-- AI Node -->
+      <rect x="340" y="35" width="220" height="70" fill="#111827" stroke="#7c3aed" stroke-width="1.5" rx="2"/>
+      <rect x="340" y="35" width="220" height="4" fill="#7c3aed" rx="1"/>
+      <text x="450" y="62" text-anchor="middle" font-size="11" fill="#7c3aed" font-weight="700" font-family="Orbitron, monospace">AI / ML NODE</text>
+      <text x="450" y="80" text-anchor="middle" font-size="9.5" fill="#a0aec0" font-family="Space Mono, monospace">Decision Tree · Random Forest</text>
+      <text x="450" y="96" text-anchor="middle" font-size="8.5" fill="#4a5568" font-family="Space Mono, monospace">/fire_probability</text>
+
+      <!-- YOLO Node -->
+      <rect x="700" y="115" width="150" height="70" fill="#111827" stroke="#ff6b00" stroke-width="1.5" rx="2"/>
+      <rect x="700" y="115" width="4" height="70" fill="#ff6b00" rx="1"/>
+      <text x="785" y="143" text-anchor="middle" font-size="11" fill="#ff6b00" font-weight="700" font-family="Orbitron, monospace">YOLO</text>
+      <text x="785" y="161" text-anchor="middle" font-size="10" fill="#a0aec0" font-family="Space Mono, monospace">Vision Node</text>
+      <text x="785" y="177" text-anchor="middle" font-size="8.5" fill="#4a5568" font-family="Space Mono, monospace">/yolo_detections</text>
+
+      <!-- Drone Node -->
+      <rect x="700" y="285" width="150" height="70" fill="#111827" stroke="#ffd700" stroke-width="1.5" rx="2"/>
+      <rect x="700" y="285" width="4" height="70" fill="#ffd700" rx="1"/>
+      <text x="785" y="313" text-anchor="middle" font-size="11" fill="#ffd700" font-weight="700" font-family="Orbitron, monospace">ESP32</text>
+      <text x="785" y="331" text-anchor="middle" font-size="10" fill="#a0aec0" font-family="Space Mono, monospace">Drone Node</text>
+      <text x="785" y="347" text-anchor="middle" font-size="8.5" fill="#4a5568" font-family="Space Mono, monospace">/drone_cmd</text>
+
+      <!-- Decision Node -->
+      <rect x="340" y="360" width="220" height="70" fill="#111827" stroke="#ff3b3b" stroke-width="1.5" rx="2"/>
+      <rect x="340" y="360" width="220" height="4" fill="#ff3b3b" rx="1"/>
+      <text x="450" y="388" text-anchor="middle" font-size="11" fill="#ff3b3b" font-weight="700" font-family="Orbitron, monospace">DECISION NODE</text>
+      <text x="450" y="406" text-anchor="middle" font-size="9.5" fill="#a0aec0" font-family="Space Mono, monospace">Action Arbitration Engine</text>
+      <text x="450" y="422" text-anchor="middle" font-size="8.5" fill="#4a5568" font-family="Space Mono, monospace">/deploy_command</text>
+
+      <!-- ROS label -->
+      <text x="450" y="450" text-anchor="middle" font-size="9" fill="#4a5568" font-family="Space Mono, monospace" font-style="italic">All nodes communicate via ROS Topics &amp; Services on Linux/ROS Noetic</text>
+    </svg>
+  </div>
+</section>
+
+<!-- SOFTWARE STACK -->
+<section id="stack" style="background:var(--bg2)">
+  <div class="section-label">Software Stack</div>
+  <h2>Technology <em>Stack</em></h2>
+  <p class="section-desc">A layered software architecture from hardware drivers up to application logic, all running on a modular ROS backbone.</p>
+
+  <div class="layer-stack reveal">
+    <div class="layer">
+      <div class="layer-name" style="color:var(--orange)">Application</div>
+      <div class="layer-items">
+        <span class="layer-item" style="color:var(--orange)">ROS Decision Node</span>
+        <span class="layer-item" style="color:var(--orange)">Alert System</span>
+        <span class="layer-item" style="color:var(--orange)">Telemetry Dashboard</span>
+        <span class="layer-item" style="color:var(--orange)">Logging Engine</span>
+      </div>
+    </div>
+    <div class="layer">
+      <div class="layer-name" style="color:var(--purple)">AI / ML</div>
+      <div class="layer-items">
+        <span class="layer-item" style="color:var(--purple)">YOLO v8</span>
+        <span class="layer-item" style="color:var(--purple)">Random Forest</span>
+        <span class="layer-item" style="color:var(--purple)">Decision Tree</span>
+        <span class="layer-item" style="color:var(--purple)">Semi-RL Feedback</span>
+        <span class="layer-item" style="color:var(--purple)">Sensor Fusion</span>
+      </div>
+    </div>
+    <div class="layer">
+      <div class="layer-name" style="color:var(--blue)">Middleware</div>
+      <div class="layer-items">
+        <span class="layer-item" style="color:var(--blue)">ROS Noetic</span>
+        <span class="layer-item" style="color:var(--blue)">ROS Topics / Services</span>
+        <span class="layer-item" style="color:var(--blue)">ROS Gazebo Simulation</span>
+        <span class="layer-item" style="color:var(--blue)">ROS Navigation Stack</span>
+      </div>
+    </div>
+    <div class="layer">
+      <div class="layer-name" style="color:var(--green)">Communication</div>
+      <div class="layer-items">
+        <span class="layer-item" style="color:var(--green)">Wi-Fi (802.11)</span>
+        <span class="layer-item" style="color:var(--green)">LoRa 915MHz</span>
+        <span class="layer-item" style="color:var(--green)">UART / I2C / SPI</span>
+        <span class="layer-item" style="color:var(--green)">MQTT Protocol</span>
+      </div>
+    </div>
+    <div class="layer">
+      <div class="layer-name" style="color:var(--gold)">Hardware</div>
+      <div class="layer-items">
+        <span class="layer-item" style="color:var(--gold)">Raspberry Pi 4B</span>
+        <span class="layer-item" style="color:var(--gold)">ESP32 ×3</span>
+        <span class="layer-item" style="color:var(--gold)">Sensor Array</span>
+        <span class="layer-item" style="color:var(--gold)">Rover Platform</span>
+        <span class="layer-item" style="color:var(--gold)">Drone Frame</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SENSORS -->
+<section id="sensors">
+  <div class="section-label">Sensor Integration</div>
+  <h2>Multi-Sensor <em>Fusion Array</em></h2>
+  <p class="section-desc">Six categories of sensors feed into a weighted fusion engine that produces a normalized fire-risk vector for the ML model.</p>
+
+  <div class="grid-3 reveal">
+    <div class="sensor-group">
+      <div class="sensor-group-header" style="color:var(--red)"><span>🧪</span> Gas Sensors</div>
+      <div class="sensor-item"><span class="sensor-name">MQ137</span><span class="sensor-role">Ammonia / VOC</span></div>
+      <div class="sensor-item"><span class="sensor-name">MEMS NO2</span><span class="sensor-role">Nitrogen Dioxide</span></div>
+    </div>
+    <div class="sensor-group">
+      <div class="sensor-group-header" style="color:var(--blue)"><span>🌡️</span> Environmental</div>
+      <div class="sensor-item"><span class="sensor-name">BMP680</span><span class="sensor-role">Pressure · Temp · Humidity · Gas</span></div>
+      <div class="sensor-item"><span class="sensor-name">DHT22</span><span class="sensor-role">Temperature &amp; Humidity</span></div>
+      <div class="sensor-item"><span class="sensor-name">DS18B20</span><span class="sensor-role">Digital Temperature Probe</span></div>
+      <div class="sensor-item"><span class="sensor-name">LDR</span><span class="sensor-role">Light Intensity</span></div>
+    </div>
+    <div class="sensor-group">
+      <div class="sensor-group-header" style="color:var(--orange)"><span>🔥</span> Fire Detection</div>
+      <div class="sensor-item"><span class="sensor-name">IR Flame Sensor</span><span class="sensor-role">760–1100nm range</span></div>
+      <div class="sensor-item"><span class="sensor-name">Heat Array</span><span class="sensor-role">Multi-point thermal</span></div>
+      <div class="sensor-item"><span class="sensor-name">Smoke Density</span><span class="sensor-role">Particle measurement</span></div>
+    </div>
+  </div>
+
+  <div class="fusion-bar reveal" style="margin-top:1.5rem">
+    <div class="fusion-icon">⚗️</div>
+    <div>
+      <div class="fusion-title">Sensor Fusion Engine</div>
+      <div class="fusion-desc">Weighted multi-sensor aggregation → Kalman noise filtering → Normalized feature vector → ML model input. Reduces false positives by eliminating single-sensor trigger events.</div>
+    </div>
+  </div>
+</section>
+
+<!-- AI PIPELINE -->
+<section id="ai">
+  <div class="section-label">AI / ML Pipeline</div>
+  <h2>Machine Learning <em>Pipeline</em></h2>
+  <p class="section-desc">A five-stage AI pipeline runs entirely on the Raspberry Pi edge node — no cloud dependency, under 100ms inference latency.</p>
+
+  <div class="pipeline reveal">
+    <div class="pipe-step" style="--step-color:var(--green)">
+      <div class="pipe-num">01</div>
+      <div class="pipe-title">Data Collection</div>
+      <div class="pipe-desc">Continuous sensor readings via ROS /env_data topic at 10Hz</div>
+    </div>
+    <div class="pipe-step" style="--step-color:var(--blue)">
+      <div class="pipe-num">02</div>
+      <div class="pipe-title">Preprocessing</div>
+      <div class="pipe-desc">Normalization, noise filtering, feature engineering</div>
+    </div>
+    <div class="pipe-step" style="--step-color:var(--purple)">
+      <div class="pipe-num">03</div>
+      <div class="pipe-title">Model Training</div>
+      <div class="pipe-desc">Decision Tree + Random Forest on labeled fire/no-fire datasets</div>
+    </div>
+    <div class="pipe-step" style="--step-color:var(--orange)">
+      <div class="pipe-num">04</div>
+      <div class="pipe-title">Prediction</div>
+      <div class="pipe-desc">Real-time fire probability scoring 0–100% published to ROS</div>
+    </div>
+    <div class="pipe-step" style="--step-color:var(--gold)">
+      <div class="pipe-num">05</div>
+      <div class="pipe-title">RL Feedback</div>
+      <div class="pipe-desc">User correction triggers incremental model retraining</div>
+    </div>
+  </div>
+
+  <div class="rl-box reveal">
+    <div class="rl-icon">🔄</div>
+    <div>
+      <div class="rl-title">Semi-Reinforcement Learning Feedback Loop</div>
+      <div class="rl-flow">
+        <span class="rl-step">Incorrect Prediction</span>
+        <span class="rl-arrow">→</span>
+        <span class="rl-step">User Corrects Label</span>
+        <span class="rl-arrow">→</span>
+        <span class="rl-step">Store Correction</span>
+        <span class="rl-arrow">→</span>
+        <span class="rl-step">Incremental Retrain</span>
+        <span class="rl-arrow">→</span>
+        <span class="rl-step">Improved Accuracy</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- YOLO VISION -->
+<section id="vision" style="background:var(--bg)">
+  <div class="section-label">Computer Vision</div>
+  <h2>YOLO-Based <em>Vision System</em></h2>
+  <p class="section-desc">Real-time camera-based fire and smoke detection that critically differentiates wildfires from fog and cloud formations.</p>
+
+  <div class="yolo-layout reveal">
+    <div>
+      <div class="yolo-flow">
+        <div class="yolo-step" style="--step-c:var(--gray)">
+          <div><div class="yolo-step-title">📷 Camera Input</div><div class="yolo-step-desc">Live 1080p30 feed via Raspberry Pi Camera v2, CSI interface</div></div>
+        </div>
+        <div class="yolo-step" style="--step-c:var(--blue)">
+          <div><div class="yolo-step-title">🔍 Frame Extraction</div><div class="yolo-step-desc">30fps continuous frame capture published to /camera/image_raw</div></div>
+        </div>
+        <div class="yolo-step" style="--step-c:var(--purple)">
+          <div><div class="yolo-step-title">⚡ YOLO v8 Inference</div><div class="yolo-step-desc">Edge-optimized model running on RPi — &lt;100ms per frame inference</div></div>
+        </div>
+        <div class="yolo-step" style="--step-c:var(--orange)">
+          <div><div class="yolo-step-title">🏷️ Object Classification</div><div class="yolo-step-desc">Multi-class bounding box output: Fire, Smoke, Fog, Cloud</div></div>
+        </div>
+        <div class="yolo-step" style="--step-c:var(--green)">
+          <div><div class="yolo-step-title">✅ Cross-Validation</div><div class="yolo-step-desc">Vision results cross-checked against sensor node data for confidence</div></div>
+        </div>
+        <div class="yolo-step" style="--step-c:var(--red)">
+          <div><div class="yolo-step-title">🚨 Alert Trigger</div><div class="yolo-step-desc">Publish to /fire_alert ROS topic → Decision Node action sequence</div></div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <h3 style="font-family:'Orbitron',monospace;font-size:0.8rem;margin-bottom:1rem;color:var(--white)">Detection Classes</h3>
+      <div class="detection-classes">
+        <div class="det-class" style="--dc:var(--red)">
+          <div class="det-emoji">🔥</div>
+          <div class="det-label">Fire</div>
+          <div class="det-map">96.2%</div>
+          <div class="det-sublabel">mAP score</div>
+        </div>
+        <div class="det-class" style="--dc:var(--gray)">
+          <div class="det-emoji">💨</div>
+          <div class="det-label">Smoke</div>
+          <div class="det-map">93.8%</div>
+          <div class="det-sublabel">mAP score</div>
+        </div>
+        <div class="det-class" style="--dc:#6b8fa8">
+          <div class="det-emoji">🌫️</div>
+          <div class="det-label">Fog</div>
+          <div class="det-map">89.4%</div>
+          <div class="det-sublabel">mAP score</div>
+        </div>
+        <div class="det-class" style="--dc:#7a8fa0">
+          <div class="det-emoji">☁️</div>
+          <div class="det-label">Cloud</div>
+          <div class="det-map">91.1%</div>
+          <div class="det-sublabel">mAP score</div>
+        </div>
+      </div>
+      <div class="solution-box" style="margin-top:1.5rem;border-color:rgba(255,107,0,0.3);background:rgba(255,107,0,0.04)">
+        <h3 style="color:var(--orange)">🎯 Key Capability</h3>
+        <p>The system distinguishes genuine wildfire smoke from benign fog and cloud formations — eliminating a critical source of false positives that plagues conventional smoke detection systems.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- HARDWARE -->
+<section id="hardware">
+  <div class="section-label">Hardware Systems</div>
+  <h2>Rover &amp; Drone <em>Platforms</em></h2>
+  <p class="section-desc">A hybrid ground–aerial architecture for complete forest coverage, from dense undergrowth to inaccessible cliff faces.</p>
+
+  <div class="hw-layout reveal">
+    <!-- ROVER -->
+    <div class="hw-panel">
+      <div class="hw-header">
+        <div class="hw-icon">🤖</div>
+        <div>
+          <div class="hw-title" style="color:var(--orange)">Autonomous Rover</div>
+          <div class="hw-subtitle">Ground Intelligence Platform</div>
+        </div>
+      </div>
+      <div class="hw-visual" style="background:rgba(255,107,0,0.03)">
+        <svg class="rover-svg" viewBox="0 0 200 140" xmlns="http://www.w3.org/2000/svg">
+          <rect x="40" y="45" width="120" height="65" fill="#111827" stroke="#ff6b00" stroke-width="1.5" rx="3"/>
+          <circle cx="55" cy="120" r="16" fill="none" stroke="#ff6b00" stroke-width="2"/>
+          <circle cx="55" cy="120" r="8" fill="rgba(255,107,0,0.2)" stroke="#ff6b00" stroke-width="1"/>
+          <circle cx="145" cy="120" r="16" fill="none" stroke="#ff6b00" stroke-width="2"/>
+          <circle cx="145" cy="120" r="8" fill="rgba(255,107,0,0.2)" stroke="#ff6b00" stroke-width="1"/>
+          <circle cx="55" cy="20" r="16" fill="none" stroke="#ff6b00" stroke-width="2"/>
+          <circle cx="55" cy="20" r="8" fill="rgba(255,107,0,0.2)" stroke="#ff6b00" stroke-width="1"/>
+          <circle cx="145" cy="20" r="16" fill="none" stroke="#ff6b00" stroke-width="2"/>
+          <circle cx="145" cy="20" r="8" fill="rgba(255,107,0,0.2)" stroke="#ff6b00" stroke-width="1"/>
+          <line x1="100" y1="45" x2="100" y2="18" stroke="#00c8ff" stroke-width="2"/>
+          <circle cx="100" cy="12" r="6" fill="#00c8ff" opacity="0.9"/>
+          <text x="100" y="80" text-anchor="middle" font-size="9" fill="#ff6b00" font-family="Orbitron,monospace" letter-spacing="2">ROVER</text>
+          <text x="100" y="95" text-anchor="middle" font-size="7.5" fill="#4a5568" font-family="Space Mono,monospace">ESP32 CONTROLLED</text>
+          <circle cx="100" cy="12" r="10" fill="none" stroke="#00c8ff" stroke-width="1" opacity="0.4">
+            <animate attributeName="r" values="6;14;6" dur="2s" repeatCount="indefinite"/>
+            <animate attributeName="opacity" values="0.4;0;0.4" dur="2s" repeatCount="indefinite"/>
+          </circle>
+        </svg>
+      </div>
+      <div class="hw-features">
+        <div class="hw-feature"><div class="hw-feature-dot" style="--hc:var(--orange)"></div><div class="hw-feature-text">Autonomous navigation with ROS Navigation Stack and A* path planning</div></div>
+        <div class="hw-feature"><div class="hw-feature-dot" style="--hc:var(--orange)"></div><div class="hw-feature-text">Commands: Forward, Backward, Turn Left/Right, Stop, Return to Base</div></div>
+        <div class="hw-feature"><div class="hw-feature-dot" style="--hc:var(--orange)"></div><div class="hw-feature-text">Full sensor array + camera mounted for terrain-level data acquisition</div></div>
+        <div class="hw-feature"><div class="hw-feature-dot" style="--hc:var(--blue)"></div><div class="hw-feature-text">Future: Manual joystick override and teleoperation mode</div></div>
+      </div>
+      <div class="hw-spec">
+        <span class="spec-chip">4WD Platform</span>
+        <span class="spec-chip">Motor Drivers</span>
+        <span class="spec-chip">Wi-Fi / UART</span>
+        <span class="spec-chip">ROS Nav Stack</span>
+      </div>
+    </div>
+
+    <!-- DRONE -->
+    <div class="hw-panel">
+      <div class="hw-header">
+        <div class="hw-icon">🛸</div>
+        <div>
+          <div class="hw-title" style="color:var(--gold)">Autonomous Drone</div>
+          <div class="hw-subtitle">Aerial Surveillance Extension</div>
+        </div>
+      </div>
+      <div class="hw-visual" style="background:rgba(255,215,0,0.03)">
+        <svg class="drone-svg" viewBox="0 0 200 140" xmlns="http://www.w3.org/2000/svg">
+          <!-- Arms -->
+          <line x1="100" y1="70" x2="40" y2="30" stroke="#ffd700" stroke-width="2"/>
+          <line x1="100" y1="70" x2="160" y2="30" stroke="#ffd700" stroke-width="2"/>
+          <line x1="100" y1="70" x2="40" y2="110" stroke="#ffd700" stroke-width="2"/>
+          <line x1="100" y1="70" x2="160" y2="110" stroke="#ffd700" stroke-width="2"/>
+          <!-- Body -->
+          <rect x="80" y="55" width="40" height="30" fill="#111827" stroke="#ffd700" stroke-width="1.5" rx="3"/>
+          <!-- Rotors -->
+          <ellipse cx="40" cy="25" rx="22" ry="8" fill="rgba(255,215,0,0.15)" stroke="#ffd700" stroke-width="1.5">
+            <animateTransform attributeName="transform" type="rotate" from="0 40 25" to="360 40 25" dur="0.3s" repeatCount="indefinite"/>
+          </ellipse>
+          <ellipse cx="160" cy="25" rx="22" ry="8" fill="rgba(255,215,0,0.15)" stroke="#ffd700" stroke-width="1.5">
+            <animateTransform attributeName="transform" type="rotate" from="0 160 25" to="-360 160 25" dur="0.3s" repeatCount="indefinite"/>
+          </ellipse>
+          <ellipse cx="40" cy="115" rx="22" ry="8" fill="rgba(255,215,0,0.15)" stroke="#ffd700" stroke-width="1.5">
+            <animateTransform attributeName="transform" type="rotate" from="0 40 115" to="-360 40 115" dur="0.35s" repeatCount="indefinite"/>
+          </ellipse>
+          <ellipse cx="160" cy="115" rx="22" ry="8" fill="rgba(255,215,0,0.15)" stroke="#ffd700" stroke-width="1.5">
+            <animateTransform attributeName="transform" type="rotate" from="0 160 115" to="360 160 115" dur="0.35s" repeatCount="indefinite"/>
+          </ellipse>
+          <text x="100" y="74" text-anchor="middle" font-size="8" fill="#ffd700" font-family="Orbitron,monospace">DRONE</text>
+        </svg>
+      </div>
+      <div class="hw-features">
+        <div class="hw-feature"><div class="hw-feature-dot" style="--hc:var(--gold)"></div><div class="hw-feature-text">Autonomous takeoff, waypoint navigation, and return-to-base</div></div>
+        <div class="hw-feature"><div class="hw-feature-dot" style="--hc:var(--gold)"></div><div class="hw-feature-text">LoRa 915MHz for 1km+ range telemetry with &lt;50mW transmission power</div></div>
+        <div class="hw-feature"><div class="hw-feature-dot" style="--hc:var(--gold)"></div><div class="hw-feature-text">Lightweight sensor kit: temperature, gas, humidity, camera payload</div></div>
+        <div class="hw-feature"><div class="hw-feature-dot" style="--hc:var(--blue)"></div><div class="hw-feature-text">Deployed when rover detects inaccessible terrain or needs aerial verification</div></div>
+      </div>
+      <div class="hw-spec">
+        <span class="spec-chip">Quadcopter</span>
+        <span class="spec-chip">LoRa 915MHz</span>
+        <span class="spec-chip">1km Range</span>
+        <span class="spec-chip">ESP32 Node</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- COMMUNICATION -->
+<section id="comms" style="background:var(--bg2)">
+  <div class="section-label">Communication Architecture</div>
+  <h2>Multi-Layer <em>Communication</em></h2>
+  <p class="section-desc">Dual-path architecture: Wi-Fi for local node coordination, LoRa for long-range drone telemetry in GPS-denied environments.</p>
+
+  <div class="comms-layout reveal">
+    <div>
+      <div class="comm-card" style="--cc:var(--green)">
+        <div class="comm-icon">📡</div>
+        <div><div class="comm-title">Wi-Fi 802.11 — Local Nodes</div><div class="comm-desc">Sensor, Rover, and Vision ESP32 nodes communicate with the Raspberry Pi hub over Wi-Fi at &lt;10ms latency.</div></div>
+      </div>
+      <div class="comm-card" style="--cc:var(--gold)">
+        <div class="comm-icon">📻</div>
+        <div><div class="comm-title">LoRa 915MHz — Drone Telemetry</div><div class="comm-desc">Long-range communication for the drone node at 1km+ range with minimal power consumption. Operates in GPS-denied forest environments.</div></div>
+      </div>
+      <div class="comm-card" style="--cc:var(--blue)">
+        <div class="comm-icon">🔌</div>
+        <div><div class="comm-title">UART / I2C / SPI — Sensors</div><div class="comm-desc">Hardware-level communication between sensors and ESP32 microcontrollers for raw data acquisition.</div></div>
+      </div>
+      <div class="comm-card" style="--cc:var(--purple)">
+        <div class="comm-icon">🌐</div>
+        <div><div class="comm-title">MQTT — External Reporting</div><div class="comm-desc">Alert and telemetry data published to an external MQTT broker for remote monitoring and logging.</div></div>
+      </div>
+    </div>
+    <div>
+      <div class="data-flow-diagram">
+        <div class="flow-title">End-to-End Data Flow</div>
+        <div class="flow-chain">
+          <div class="flow-node"><span class="flow-box" style="color:var(--green)">🌡️ Sensor Array</span><span class="flow-tag">/env_data</span></div>
+          <div class="flow-node" style="margin-left:1.5rem">↓</div>
+          <div class="flow-node"><span class="flow-box" style="color:var(--green)">⚡ ESP32 Sensor Node</span><span class="flow-tag">Wi-Fi</span></div>
+          <div class="flow-node" style="margin-left:1.5rem">↓</div>
+          <div class="flow-node"><span class="flow-box" style="color:var(--blue)">🍓 Raspberry Pi ROS Hub</span></div>
+          <div class="flow-node" style="margin-left:1.5rem">↓</div>
+          <div class="flow-node"><span class="flow-box" style="color:var(--purple)">🧠 AI / ML Node</span><span class="flow-tag">/fire_prob</span></div>
+          <div class="flow-node" style="margin-left:1.5rem">↓</div>
+          <div class="flow-node"><span class="flow-box" style="color:var(--orange)">⚡ Decision Node</span><span class="flow-tag">/deploy_cmd</span></div>
+          <div class="flow-node" style="margin-left:1.5rem">↓</div>
+          <div style="display:flex;gap:1rem;flex-wrap:wrap;margin-top:0.25rem">
+            <span class="flow-box" style="color:var(--orange)">🤖 Rover Action</span>
+            <span class="flow-box" style="color:var(--gold)">🛸 Drone Launch</span>
+            <span class="flow-box" style="color:var(--red)">🚨 Fire Alert</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SIMULATION -->
+<section id="simulation">
+  <div class="section-label">Simulation Environment</div>
+  <h2>ROS Gazebo <em>Simulation</em></h2>
+  <p class="section-desc">Complete virtual environment for testing rover path planning, sensor emulation, and system integration before physical deployment.</p>
+
+  <div class="reveal">
+    <div class="sim-terminal">
+      <div class="sim-titlebar">
+        <div class="dot-r"></div><div class="dot-y"></div><div class="dot-g"></div>
+        <div class="sim-window-title">ROS Gazebo — Forest Environment Simulation</div>
+      </div>
+      <div class="sim-content" id="terminalContent">
+        <div class="sim-line-dim"># Launching Gazebo forest world...</div>
+        <div>$ roslaunch forest_fire_pkg forest_world.launch</div>
+        <div class="sim-line-dim">[ INFO] [1234567.890]: Loading world: forest_fire_world.sdf</div>
+        <div class="sim-line-blue">[ INFO] [1234567.910]: Spawning rover model: pyro_rover_v2</div>
+        <div class="sim-line-dim">[ INFO] [1234567.920]: Sensor plugins initialized: flame, gas, temp, ldr</div>
+        <div>[ INFO] [1234567.940]: Starting ROS Navigation Stack...</div>
+        <div class="sim-line-blue">[ INFO] [1234567.960]: /move_base server ready</div>
+        <div class="sim-line-white">[ INFO] [1234567.980]: AI node online — model loaded</div>
+        <div class="sim-line-orange">[ WARN] [1234568.100]: Sensor anomaly detected — elevated temp zone</div>
+        <div class="sim-line-white">[ INFO] [1234568.120]: Fire probability: <strong>0.847</strong> → THRESHOLD EXCEEDED</div>
+        <div class="sim-line-orange">[ WARN] [1234568.140]: Decision node: DEPLOYING DRONE</div>
+        <div>$ rostopic echo /fire_alert</div>
+        <div class="sim-line-blue">probability: 0.847</div>
+        <div class="sim-line-blue">location: {x: 12.4, y: -7.8}</div>
+        <div class="sim-line-blue">timestamp: 1234568.140<span class="cursor">█</span></div>
+      </div>
+    </div>
+
+    <div class="sim-features">
+      <div class="card" style="--accent:var(--orange)">
+        <span class="card-icon">🤖</span>
+        <div class="card-title" style="color:var(--orange)">Rover Simulation</div>
+        <div class="card-desc">4WD movement physics, terrain friction, obstacle collision detection with realistic forest environment modelling.</div>
+      </div>
+      <div class="card" style="--accent:var(--blue)">
+        <span class="card-icon">🗺️</span>
+        <div class="card-title" style="color:var(--blue)">Path Planning</div>
+        <div class="card-desc">ROS Navigation Stack with dynamic cost-maps and A* pathfinding around obstacles in a simulated forest.</div>
+      </div>
+      <div class="card" style="--accent:var(--green)">
+        <span class="card-icon">📊</span>
+        <div class="card-title" style="color:var(--green)">Sensor Emulation</div>
+        <div class="card-desc">Virtual gas, temperature, flame, and LDR sensor plugins that emit realistic data streams into ROS topics.</div>
+      </div>
+      <div class="card" style="--accent:var(--gold)">
+        <span class="card-icon">🌲</span>
+        <div class="card-title" style="color:var(--gold)">Environment Modelling</div>
+        <div class="card-desc">Forest obstacles, terrain variation, fire zone markers, and dynamic weather effects for robust testing.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- RESULTS -->
+<section id="results" style="background:var(--bg2)">
+  <div class="section-label">Results & Performance</div>
+  <h2>System <em>Performance</em></h2>
+  <p class="section-desc">Benchmark results from controlled testing environments demonstrating system accuracy, speed, and reliability.</p>
+
+  <div class="kpi-grid reveal">
+    <div class="kpi" style="--kc:var(--green)"><div class="kpi-val">94.7%</div><div class="kpi-label">ML Fire Prediction Accuracy</div></div>
+    <div class="kpi" style="--kc:var(--blue)"><div class="kpi-val">&lt;3min</div><div class="kpi-label">Fire Detection Response Time</div></div>
+    <div class="kpi" style="--kc:var(--orange)"><div class="kpi-val">96.2%</div><div class="kpi-label">YOLO Fire Detection mAP</div></div>
+    <div class="kpi" style="--kc:var(--gold)"><div class="kpi-val">1 km</div><div class="kpi-label">Drone Aerial Coverage Range</div></div>
+  </div>
+
+  <div class="results-grid reveal">
+    <div class="bar-chart">
+      <h3 style="font-family:'Orbitron',monospace;font-size:0.8rem;color:var(--white);margin-bottom:1.5rem">Model Accuracy Comparison</h3>
+      <div class="bar-row">
+        <div class="bar-label">Decision Tree</div>
+        <div class="bar-track"><div class="bar-fill" style="--bw:87.3%;background:var(--blue)">87.3%</div></div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">Random Forest</div>
+        <div class="bar-track"><div class="bar-fill" style="--bw:92.6%;background:var(--purple)">92.6%</div></div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">Fusion + ML</div>
+        <div class="bar-track"><div class="bar-fill" style="--bw:94.7%;background:var(--green)">94.7%</div></div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">YOLO Vision</div>
+        <div class="bar-track"><div class="bar-fill" style="--bw:96.2%;background:var(--orange)">96.2%</div></div>
+      </div>
+    </div>
+    <div class="fp-chart">
+      <h3 style="font-family:'Orbitron',monospace;font-size:0.8rem;color:var(--white);margin-bottom:1.5rem">False Positive Rate Reduction</h3>
+      <div class="fp-row">
+        <div class="fp-meta"><span>Traditional sensor only</span><span style="color:var(--red)">68%</span></div>
+        <div class="fp-track"><div class="fp-fill" style="--fw:68%;background:var(--red)"></div></div>
+      </div>
+      <div class="fp-row">
+        <div class="fp-meta"><span>ML model only</span><span style="color:var(--orange)">34%</span></div>
+        <div class="fp-track"><div class="fp-fill" style="--fw:34%;background:var(--orange)"></div></div>
+      </div>
+      <div class="fp-row">
+        <div class="fp-meta"><span>Sensor fusion + ML</span><span style="color:var(--blue)">12%</span></div>
+        <div class="fp-track"><div class="fp-fill" style="--fw:12%;background:var(--blue)"></div></div>
+      </div>
+      <div class="fp-row">
+        <div class="fp-meta"><span>Full system (+ YOLO)</span><span style="color:var(--green)">4%</span></div>
+        <div class="fp-track"><div class="fp-fill" style="--fw:4%;background:var(--green)"></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- INNOVATION -->
+<section id="innovation">
+  <div class="section-label">Innovation Highlights</div>
+  <h2>What Makes This <em>Unique</em></h2>
+  <p class="section-desc">Six engineering innovations that differentiate PyroSentinel from conventional detection systems.</p>
+
+  <div class="inn-grid reveal">
+    <div class="inn-card" style="--ic:var(--blue)">
+      <div class="inn-emoji">🤖🛸</div>
+      <div class="inn-title">Hybrid Multi-Agent Architecture</div>
+      <div class="inn-desc">Rover and drone work in tandem — ground-level sensing escalates to aerial surveillance when terrain is inaccessible or threat is confirmed.</div>
+    </div>
+    <div class="inn-card" style="--ic:var(--purple)">
+      <div class="inn-emoji">🧠🔄</div>
+      <div class="inn-title">Semi-RL Feedback System</div>
+      <div class="inn-desc">The system learns from human field corrections, continuously improving fire prediction accuracy through incremental retraining — no manual model updates needed.</div>
+    </div>
+    <div class="inn-card" style="--ic:var(--orange)">
+      <div class="inn-emoji">👁️🔥</div>
+      <div class="inn-title">YOLO Fire/Fog Discrimination</div>
+      <div class="inn-desc">Distinguishes genuine wildfires from fog, mist, and cloud formations — solving the most common false-positive failure mode in smoke detection systems.</div>
+    </div>
+    <div class="inn-card" style="--ic:var(--green)">
+      <div class="inn-emoji">⚙️🔧</div>
+      <div class="inn-title">Full ROS Modular Architecture</div>
+      <div class="inn-desc">Every subsystem is an independent ROS node — swappable, independently testable, and scalable without touching other system components.</div>
+    </div>
+    <div class="inn-card" style="--ic:var(--gold)">
+      <div class="inn-emoji">⚡💻</div>
+      <div class="inn-title">100% Edge AI Processing</div>
+      <div class="inn-desc">All ML inference runs on the Raspberry Pi 4B — no cloud dependency, sub-100ms latency, and full functionality in areas without internet connectivity.</div>
+    </div>
+    <div class="inn-card" style="--ic:var(--red)">
+      <div class="inn-emoji">📡🌲</div>
+      <div class="inn-title">LoRa Long-Range Telemetry</div>
+      <div class="inn-desc">1km+ aerial coverage at &lt;50mW transmission power using LoRa 915MHz — ideal for remote forest deployment where cellular networks don't reach.</div>
+    </div>
+  </div>
+</section>
+
+<!-- CHALLENGES -->
+<section id="challenges" style="background:var(--bg2)">
+  <div class="section-label">Engineering Challenges</div>
+  <h2>Challenges <em>Solved</em></h2>
+
+  <div class="reveal" style="max-width:900px">
+    <div class="ch-item">
+      <div class="ch-problem"><span class="ch-x">✗</span><span class="ch-problem-text">False fire detection — high false positive rate from single-sensor triggers</span></div>
+      <div class="ch-arrow">→</div>
+      <div class="ch-solution"><span class="ch-check">✓</span><span class="ch-solution-text">YOLO vision + sensor fusion cross-validation reduces false positives by 96%</span></div>
+    </div>
+    <div class="ch-item">
+      <div class="ch-problem"><span class="ch-x">✗</span><span class="ch-problem-text">Terrain inaccessibility blocks ground vehicles from reaching fire zones</span></div>
+      <div class="ch-arrow">→</div>
+      <div class="ch-solution"><span class="ch-check">✓</span><span class="ch-solution-text">Drone deployment automatically triggered when rover detects blocked paths</span></div>
+    </div>
+    <div class="ch-item">
+      <div class="ch-problem"><span class="ch-x">✗</span><span class="ch-problem-text">Real-time communication fails over long distances in forest environments</span></div>
+      <div class="ch-arrow">→</div>
+      <div class="ch-solution"><span class="ch-check">✓</span><span class="ch-solution-text">Dual-path: Wi-Fi for local nodes + LoRa 915MHz for drone telemetry up to 1km</span></div>
+    </div>
+    <div class="ch-item">
+      <div class="ch-problem"><span class="ch-x">✗</span><span class="ch-problem-text">Multi-sensor data has noise, drift, and inconsistent sampling rates</span></div>
+      <div class="ch-arrow">→</div>
+      <div class="ch-solution"><span class="ch-check">✓</span><span class="ch-solution-text">Weighted fusion engine with Kalman filtering produces a clean feature vector</span></div>
+    </div>
+    <div class="ch-item">
+      <div class="ch-problem"><span class="ch-x">✗</span><span class="ch-problem-text">Autonomous coordination between rover and drone is complex to orchestrate</span></div>
+      <div class="ch-arrow">→</div>
+      <div class="ch-solution"><span class="ch-check">✓</span><span class="ch-solution-text">ROS decision node arbitrates all actions via a priority queue and state machine</span></div>
+    </div>
+    <div class="ch-item">
+      <div class="ch-problem"><span class="ch-x">✗</span><span class="ch-problem-text">ML model degrades over time as environmental conditions change</span></div>
+      <div class="ch-arrow">→</div>
+      <div class="ch-solution"><span class="ch-check">✓</span><span class="ch-solution-text">Semi-RL feedback loop enables continuous field-based incremental retraining</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- FUTURE SCOPE -->
+<section id="future">
+  <div class="section-label">Future Development</div>
+  <h2>Development <em>Roadmap</em></h2>
+  <p class="section-desc">A phased roadmap from current prototype to a fully autonomous regional wildfire prevention network.</p>
+
+  <div class="roadmap reveal">
+    <div class="phase" style="--pc:var(--blue)">
+      <div class="phase-tag">Phase 2</div>
+      <div class="phase-title">Enhanced Navigation</div>
+      <ul class="phase-items">
+        <li>GPS integration</li>
+        <li>SLAM mapping</li>
+        <li>Autonomous path planning</li>
+        <li>Obstacle avoidance V2</li>
+        <li>3D terrain mapping</li>
+      </ul>
+    </div>
+    <div class="phase" style="--pc:var(--orange)">
+      <div class="phase-tag">Phase 3</div>
+      <div class="phase-title">Advanced Sensing</div>
+      <ul class="phase-items">
+        <li>Thermal imaging camera</li>
+        <li>Multispectral sensors</li>
+        <li>CO atmospheric monitoring</li>
+        <li>Night-vision capability</li>
+        <li>Wind speed / direction</li>
+      </ul>
+    </div>
+    <div class="phase" style="--pc:var(--purple)">
+      <div class="phase-tag">Phase 4</div>
+      <div class="phase-title">Cloud &amp; IoT</div>
+      <ul class="phase-items">
+        <li>Cloud monitoring dashboard</li>
+        <li>IoT mobile app</li>
+        <li>Satellite data integration</li>
+        <li>Predictive wildfire analytics</li>
+        <li>Regional alert network</li>
+      </ul>
+    </div>
+    <div class="phase" style="--pc:var(--gold)">
+      <div class="phase-tag">Phase 5</div>
+      <div class="phase-title">Swarm Intelligence</div>
+      <ul class="phase-items">
+        <li>AI drone swarm fleet</li>
+        <li>Solar charging stations</li>
+        <li>Mesh network comms</li>
+        <li>Autonomous recharge</li>
+        <li>Zero-human-intervention</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="solution-box reveal" style="margin-top:2rem;max-width:800px">
+    <h3>🌍 Long-Term Vision</h3>
+    <p>An autonomous AI wildfire prevention network covering entire forest regions — detecting fire risk before ignition, coordinating a fleet of rovers and drones, and transmitting real-time intelligence to emergency responders, all without human intervention.</p>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-logo">PYRO<span>SENTINEL</span></div>
+  <div class="footer-sub">AI-Powered Autonomous Forest Fire Detection &amp; Monitoring System</div>
+  <div class="footer-tags">
+    <span class="pill pill-blue">ROS Noetic</span>
+    <span class="pill pill-orange">YOLO v8</span>
+    <span class="pill pill-green">ESP32</span>
+    <span class="pill pill-gold">LoRa 915MHz</span>
+    <span class="pill pill-purple">Random Forest</span>
+    <span class="pill pill-red">Sensor Fusion</span>
+    <span class="pill pill-blue">Raspberry Pi 4B</span>
+    <span class="pill pill-orange">Gazebo Simulation</span>
+    <span class="pill pill-green">Edge AI</span>
+  </div>
+  <div class="footer-line"></div>
+  <div class="footer-copy">Final Year Engineering Project · AI &amp; Robotics · IEEE-Grade Innovation</div>
+</footer>
+
+<script>
+// Scroll reveal
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach((entry, i) => {
+    if (entry.isIntersecting) {
+      entry.target.style.transitionDelay = `${i * 0.05}s`;
+      entry.target.classList.add('visible');
+    }
+  });
+}, { threshold: 0.1 });
+
+document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+
+// Animate bars when visible
+const barObserver = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      entry.target.querySelectorAll('.bar-fill, .fp-fill').forEach((bar, i) => {
+        setTimeout(() => bar.classList.add('animated'), i * 200);
+      });
+    }
+  });
+}, { threshold: 0.3 });
+
+document.querySelectorAll('.results-grid').forEach(el => barObserver.observe(el));
+
+// Stagger card animations
+document.querySelectorAll('.inn-grid, .grid-3, .grid-4').forEach(grid => {
+  const cards = grid.children;
+  [...cards].forEach((card, i) => {
+    card.style.transitionDelay = `${i * 0.08}s`;
+  });
+});
+</script>
+</body>
+</html>
